@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Sjoelcafé</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Scoreapp voor sjoelen. Na elke beurt speelt Henk of een van zijn buren een 3D-animatie die past bij je score.">
+<meta name="theme-color" content="#0e3a2c">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Sjoelcafé">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="Sjoelcafé"><meta property="og:description" content="Sjoelen met een animatie na elke beurt."><meta property="og:image" content="assets/groep_l.webp">
+<link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="show" hidden role="dialog" aria-modal="true" aria-label="Animatie">
+  <canvas id="doek"></canvas>
+  <div class="sh-top"><p id="shNaam"></p><button class="rond" id="shSluit" aria-label="Animatie overslaan"></button></div>
+  <div class="sh-laad" id="shLaad"><img src="icons/schijf.webp" alt=""><span>De bewoners komen eraan</span></div>
+  <div class="sh-onder" id="shOnder"><output id="shScore">0</output><h2 id="shTitel"></h2><div class="sh-knop"><button class="rond" id="shWeer" aria-label="Animatie opnieuw bekijken"></button><button class="hoofd" id="shVerder"></button></div></div>
+</div>
+<dialog id="vel"></dialog>
+<div id="meld" role="status" aria-live="polite"></div>
+<noscript>Zet JavaScript aan om het Sjoelcafé te openen.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
