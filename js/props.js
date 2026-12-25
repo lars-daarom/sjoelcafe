@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from '../lib/RoundedBoxGeometry.js';
 import {tex, clamp, ease} from './actors.js';
-import {straal, vlam, rook, vonken, maan, fontein} from './fx.js';
+import {straal, vlam, rook, vonken, maan, fontein, Gloeier} from './fx.js';
 export {maan, fontein};
 const M = o => new THREE.MeshPhysicalMaterial(o), G = () => new THREE.Group();
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
@@ -51,7 +51,7 @@ export function table(w = 1.15, h = .92) {
 export function candle() {
   const g = G(); g.add(lathe([[0, 0], [.10, 0], [.11, .012], [.04, .03], [.035, .06], [.05, .07], [.05, .09], [0, .09]], mats.messing, 32), lathe([[0, .08], [.034, .08], [.034, .38], [.02, .39], [0, .385]], mats.wit, 24));
   const lont = mesh(new THREE.CylinderGeometry(.005, .006, .045, 8), M({color: '#1a120e', roughness: 1}), 0, .402, 0); lont.rotation.z = .12; const plas = mesh(new THREE.CircleGeometry(.024, 24), M({color: '#ffe2b0', roughness: .08, clearcoat: 1, emissive: '#ff9a3c', emissiveIntensity: .35}), 0, .388, 0); plas.rotation.x = -Math.PI / 2;
-  const f = vlam(); f.position.y = .395; const l = new THREE.PointLight('#ffa040', 2.6, 4, 1.8); l.position.y = .52; g.add(lont, plas, f, l);
+  const f = vlam(); f.position.y = .395; const l = new Gloeier('#ffa040', 2.6, 4, 1.8); l.position.y = .52; g.add(lont, plas, f, l);
   g.update = (t, on = 1) => { f.visible = l.visible = on > .02; f.material.uniforms.t.value = t; f.material.uniforms.k.value = Math.min(1, on * 1.4); f.material.uniforms.maat.value.set(.16 * (.6 + .4 * on), .27 * on); const k = 1 + .10 * Math.sin(t * 21) + .07 * Math.sin(t * 33) + .06 * Math.sin(t * 7.3); l.intensity = 2.7 * k * on; l.position.x = Math.sin(t * 9) * .012; plas.material.emissiveIntensity = .35 * on; }; g.update(0); return g;
 }
 export function plate() { return lathe([[0, .012], [.12, .012], [.17, .03], [.20, .034], [.20, .026], [.13, 0], [0, 0]], mats.wit, 40); }
@@ -86,7 +86,7 @@ export function rocket() {
   const sg = box(2.7, .52, .1, .04, mats.groen); sg.position.set(0, 2.92, 1.18); g.add(sg); const st = mesh(new THREE.PlaneGeometry(2.6, .46), M({roughness: .6, map: textCanvas((c, w, h) => { c.fillStyle = '#1f4a3a'; c.fillRect(0, 0, w, h); c.fillStyle = '#f0c264'; c.font = `800 ${h * .56}px ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('De Vier Poortjes', w / 2, h * .53); }, 1040, 184)}), 0, 2.92, 1.245); st.castShadow = false; g.add(st);
   const fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(0, 2); fs.quadraticCurveTo(1.1, 1.2, 1.25, -.6); fs.quadraticCurveTo(.6, -.1, 0, 0); const fg = new THREE.ExtrudeGeometry(fs, {depth: .14, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 3}); for (const s of [-1, 1]) { const f = mesh(fg, mats.rood, s * 1.78, .25, s * .07); f.rotation.y = s < 0 ? Math.PI : 0; g.add(f); }
   g.jets = []; for (const x of [-1, 0, 1]) { const n = lathe([[.22, 0], [.36, -.42], [.33, -.42], [.18, 0]], mats.zwart, 28); n.position.set(x, 0, 0); g.add(n); const f = straal(); f.position.set(x, -.40 - 3.2, .01); g.add(f); g.jets.push(f); }
-  const vk = vonken(), gl = new THREE.PointLight('#ff8a30', 0, 14, 1.5); gl.position.set(0, -1.3, .8); g.add(vk, gl);
+  const vk = vonken(), gl = new Gloeier('#ff8a30', 0, 14, 1.5); gl.position.set(0, -1.3, .8); g.add(vk, gl);
   g.flame = (k, t) => { g.jets.forEach((j, i) => { j.visible = k > .02; const l = 3.2 * Math.min(1.15, .22 + k * .85); j.material.uniforms.maat.value.set(1.05 + .25 * k, l); j.position.y = -.38 - l; j.material.uniforms.t.value = t + i * 3.7; j.material.uniforms.k.value = Math.min(1, .35 + k); }); vk.update(t, clamp(k - .3)); gl.intensity = 60 * (g.speel || 1) * k * (.85 + .15 * Math.sin(t * 37) + .1 * Math.sin(t * 61)); }; g.flame(0, 0); return g;
 }
 export const puffs = rook;

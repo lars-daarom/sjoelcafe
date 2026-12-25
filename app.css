@@ -132,3 +132,5 @@ dialog header{display:flex;align-items:center;justify-content:space-between;gap:
 #achter img{object-position:50% 0}
 @media(orientation:landscape){#show.nood::before{background:var(--still,none) 50% 30%/cover}#achter img{object-position:50% 34%}}
 @media(max-height:500px) and (orientation:landscape){.kiezer{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}.kiezer .spiegel{grid-row:1/4}.kiezer .koppen{flex-wrap:wrap;justify-content:flex-start;margin:4px 0}.kiezer .klein{margin:0;text-align:left}}
+#kaart.wacht i{animation:deining 1.3s cubic-bezier(.45,0,.55,1) calc(var(--i)*55ms) infinite;opacity:1}
+@keyframes deining{0%,60%,100%{transform:none}30%{transform:translateY(-.12em)}}

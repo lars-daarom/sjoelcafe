@@ -29,4 +29,16 @@ const G = {
   klapritme: t => { for (let i = 0; i < 14; i++) klapje(t + i * .5, .35); for (let i = 0; i < 11; i++) klapje(t + .21 + i * .6186, .22); [60, 64, 67, 64, 65, 69, 67, 64, 60, 64, 67, 72, 67, 65].forEach((n, i) => toon(N(n + 12), t + i * .5, .3, {type: 'triangle', v: .12})); },
   dans: t => oempa(t, 7, 126, DEUN.map(x => x), true), dweil: t => oempa(t, 5, 132, DEUN.filter(x => x[0] < 20)), feest: t => oempa(t, 5, 126, DEUN.filter(x => x[0] < 20)),
 };
-export function speel(n, na = 0) { if (stil || !ax || !G[n]) return; if (ax.state !== 'running') ax.resume(); G[n](ax.currentTime + .02 + na); }
+// Elk geluid wordt vooraf een keer uitgerekend. Afspelen kost daarna niets, ook niet bij applaus van honderden klapjes
+const kant = {}, LANG = {dans: 15, dweil: 12, feest: 12, klapritme: 10}; let rij = Promise.resolve();
+async function reken(n) {
+  if (kant[n] || !ax || !G[n]) return; const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!O) return; const sr = ax.sampleRate, o = new O(1, sr * (LANG[n] || 5), sr), echt = [ax, uit, lopend];
+  if (!ruisB) ruis(ax.currentTime + 1, .01, {v: .0002}); try { ax = o; uit = o.destination; lopend = []; G[n](.02); } finally { [ax, uit, lopend] = echt; }
+  const b = await o.startRendering(), d = b.getChannelData(0); let e = d.length; while (e > 200 && Math.abs(d[e - 1]) < 4e-4) e--; const c = ax.createBuffer(1, e, sr); c.copyToChannel(d.subarray(0, e), 0); kant[n] = c;
+}
+/** namen een voor een klaarmaken, met lucht ertussen */
+export const bereid = namen => rij = [...new Set(namen)].reduce((p, n) => p.then(() => kant[n] || new Promise(r => setTimeout(r, 12)).then(() => reken(n))).catch(() => {}), rij);
+export function speel(n) {
+  if (stil || !ax || !G[n]) return; if (ax.state !== 'running') ax.resume(); if (!kant[n]) { G[n](ax.currentTime + .02); return; }
+  const s = ax.createBufferSource(), g = ax.createGain(); s.buffer = kant[n]; s.connect(g).connect(uit); s.start(); lopend = lopend.filter(q => !q[0].uit); lopend.push([s, g]); s.onended = () => { s.uit = true; };
+}

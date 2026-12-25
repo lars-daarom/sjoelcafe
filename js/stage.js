@@ -4,16 +4,21 @@ import {RoomEnvironment} from '../lib/RoomEnvironment.js';
 import {tex} from './actors.js';
 import {Lens} from './lens.js';
 export const GX = {2: -4.86, 3: -1.62, 4: 1.62, 1: 4.86};
+// kwaliteit: 0 alles aan, 1 zonder vloerspiegeling, 2 en 3 minder beeldpunten. Een dag onthouden per apparaat
+const PUNTEN = [2.4e6, 1.9e6, 1.2e6, .7e6], NK = 'sjoelcafe.niveau';
+const niveauUit = () => { try { const [n, op] = JSON.parse(localStorage[NK]); return Date.now() - op < 864e5 ? Math.min(3, n) : 0; } catch { return 0; } };
+const even = () => new Promise(r => { let k = 0; const f = () => { if (!k++) r(); }; requestAnimationFrame(f); setTimeout(f, 60); });
+/** lichtbron in een rekwisiet. Een vast aantal echte lampen neemt hem over, zodat er nooit een lamp bij komt of afgaat */
 export class Stage {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({canvas, antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance'});
-    r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .92; r.setClearColor(0, 0); this.lens = new Lens(r); this.schok = 0; this.stoot = 0; this.zuinig = 0; this.glans = .42; this.fx = 0; this.regie = null; this.glas = () => []; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .92; r.setClearColor(0, 0); this.lens = new Lens(r); this.schok = 0; this.stoot = 0; this.niveau = niveauUit(); this.nr = 0; this.nieuw = true; this.glans = .42; this.fx = 0; this.regie = null; this.glas = () => []; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     const s = this.s = new THREE.Scene(); s.background = new THREE.Color('#1a0f09'); s.fog = new THREE.Fog('#1a0f09', 16, 38);
     const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), .04).texture; s.environmentIntensity = .38;
     this.cam = new THREE.PerspectiveCamera(28, 1, .1, 120);
     const key = this.key = new THREE.SpotLight('#ffe3c0', 300, 40, .62, .7, 1.7); key.position.set(-4.5, 8, 8.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .03; key.shadow.camera.near = 3; key.shadow.camera.far = 24; key.shadow.radius = 5; s.add(key, key.target);
     const rim = this.rim = new THREE.DirectionalLight('#ffb877', 1.5); rim.position.set(3.5, 5, -3); s.add(rim, rim.target); const fill = this.fill = new THREE.DirectionalLight('#a9c4ff', .45); fill.position.set(5, 3, 7); s.add(fill);
-    this.set = new THREE.Group(); s.add(this.set); this.lampen = []; this.kegels = []; this.build(); this.dyn = new THREE.Group(); s.add(this.dyn); this.size();
+    this.set = new THREE.Group(); s.add(this.set); this.lampen = []; this.kegels = []; this.build(); this.dyn = new THREE.Group(); s.add(this.dyn); this.gloeiers = []; this.pool = [0, 1].map(() => { const l = new THREE.PointLight('#fff', 0, 9, 1.6); s.add(l); return l; }); this.show(0, 0); this.size();
   }
   build() {
     const g = this.set, wood = (c, rx, ry, rough = .45, cc = .25) => new THREE.MeshPhysicalMaterial({color: c, map: tex('hout', true, rx, ry), normalMap: tex('hout_n', false, rx, ry), normalScale: new THREE.Vector2(.5, .5), roughness: rough, clearcoat: cc, clearcoatRoughness: .25});
@@ -38,14 +43,14 @@ export class Stage {
     for (let i = 0; i < 11; i++) { const a = sag((i + .12) / 11), b = sag((i + .88) / 11), f = new THREE.BufferGeometry().setFromPoints([a, b, a.clone().add(b).multiplyScalar(.5).add(new THREE.Vector3(0, -.27, .03))]); f.computeVertexNormals(); g.add(new THREE.Mesh(f, new THREE.MeshStandardMaterial({color: fc[i % 5], side: 2, roughness: .9}))); }
     // hanglampen
     const shade = new THREE.MeshPhysicalMaterial({color: '#1f4a3a', roughness: .3, clearcoat: 1, side: 2}), bulb = new THREE.MeshBasicMaterial({color: new THREE.Color(3.2, 2.2, 1.2)});
-    for (const x of Object.values(GX)) { const L = new THREE.Group(), c = new THREE.Mesh(new THREE.LatheGeometry([[.05, .42], [.10, .40], [.13, .30], [.42, .06], [.46, 0]].map(p => new THREE.Vector2(...p)), 40), shade), b = new THREE.Mesh(new THREE.SphereGeometry(.11, 20, 14), bulb), w = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 3, 6), shade); b.position.y = .06; w.position.y = 1.9; L.add(c, b, w); L.position.set(x, 3.75, -3.3); g.add(L); const p = new THREE.PointLight('#ffb566', 9, 7, 1.7); p.position.set(x, 3.35, -3.2); g.add(p); this.lampen.push(p);
+    for (const x of Object.values(GX)) { const L = new THREE.Group(), c = new THREE.Mesh(new THREE.LatheGeometry([[.05, .42], [.10, .40], [.13, .30], [.42, .06], [.46, 0]].map(p => new THREE.Vector2(...p)), 40), shade), b = new THREE.Mesh(new THREE.SphereGeometry(.11, 20, 14), bulb), w = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 3, 6), shade); b.position.y = .06; w.position.y = 1.9; L.add(c, b, w); L.position.set(x, 3.75, -3.3); g.add(L); if (this.lampen.length < 3) { const p = new THREE.PointLight('#ffb566', 9, 7, 1.7); p.position.set(x, 3.35, -3.2); this.s.add(p); this.lampen.push(p); }
       const kg = new THREE.Mesh(new THREE.CylinderGeometry(.38, 1.35, 3.6, 40, 1, true), new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: 2, blending: THREE.AdditiveBlending, uniforms: {a: {value: .16}}, vertexShader: 'varying vec2 u;varying vec3 n,v;void main(){u=uv;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float a;varying vec2 u;varying vec3 n,v;void main(){float f=pow(abs(dot(n,v)),2.2);gl_FragColor=vec4(vec3(1.,.72,.40)*a*f*u.y*u.y,1.);}'})); kg.position.set(x, 1.95, -3.3); g.add(kg); this.kegels.push(kg); }
     // stofjes in het lamplicht
     const N = 260, sp = new Float32Array(N * 3); for (let i = 0; i < N; i++) sp.set([(Math.sin(i * 12.9) * 43758.5 % 1) * 7, Math.abs(Math.sin(i * 78.2) * 43758.5 % 1) * 3.6, (Math.sin(i * 39.4) * 24634.6 % 1) * 2.6 - .6], i * 3);
     const c2 = document.createElement('canvas'); c2.width = c2.height = 32; const x2 = c2.getContext('2d'), gr = x2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#fff0'); x2.fillStyle = gr; x2.fillRect(0, 0, 32, 32);
     this.stof = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({map: new THREE.CanvasTexture(c2), size: .035, color: '#ffd9a0', transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending})); this.stof.userData.b = sp.slice(); g.add(this.stof);
   }
-  size() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.r.setSize(w, h, false); const dp = this.r.getPixelRatio(); this.lens.maat(Math.floor(w * dp), Math.floor(h * dp), dp); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); } }
+  size() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(PUNTEN[this.niveau] / (w * h)))); this.r.setSize(w, h, false); const dp = this.r.getPixelRatio(); this.lens.maat(Math.floor(w * dp), Math.floor(h * dp), dp); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); } }
   /** kader: midden (x,y,z), minimale breedte en hoogte in beeld, camerahoek */
   frame(f) {
     let {x = 0, y = 1.5, z = 0, w = 4, h = 3.6, yaw = 0, pitch = .05, roll = 0, shift = 0, focus = null, diepte = null} = this.regie ? this.regie({...f}) : f; const T = performance.now() / 1000;
@@ -55,13 +60,29 @@ export class Stage {
     this.key.position.set(x - 4.2, 6 + y, z + 8.2); this.key.target.position.set(x, y * .7, z - .3); this.rim.position.set(x + 3.5, y + 4, z - 3.5); this.rim.target.position.set(x, y, z);
     this.s.fog.near = d + 6; this.s.fog.far = d + 26; this.lens.u.scherp.value = focus ?? d; this.lens.u.diepte.value = diepte ?? Math.max(1.1, d * .20);
   }
+  /** een stap minder zwaar, bewaard voor de volgende keer */
+  zakken() { if (this.niveau >= 3) return false; this.niveau++; this.w = 0; this.nieuw = true; try { localStorage[NK] = JSON.stringify([this.niveau, Date.now()]); } catch {} return true; }
+  /** alles klaarzetten voordat het te zien is: materialen, vormen, texturen en de juiste kwaliteit */
+  async warm(A, meten = true) {
+    const r = this.r; this.size(); this.verzamel(); this.verdeel(); r.setRenderTarget(this.lens.rt); const klaar = r.compileAsync(this.s, this.cam); r.setRenderTarget(null); await Promise.race([klaar, new Promise(q => setTimeout(q, 9000))]); await even();
+    const terug = []; this.s.traverse(o => { if (!o.isLight) { terug.push([o, o.visible, o.frustumCulled]); } }); const T = new Set(); for (const [o] of terug) for (const m of [o.material].flat()) if (m) { for (const k in m) if (m[k]?.isTexture) T.add(m[k]); } let n = 0; for (const t of T) { if (t.image) r.initTexture(t); if (++n % 4 === 0) await even(); }
+    for (const [o] of terug) { o.visible = true; o.frustumCulled = false; } r.shadowMap.needsUpdate = true; this.nieuw = true; try { this.spiegel(true); this.lens.beeldje(this.s, this.cam); } finally { for (const [o, v, f] of terug) { o.visible = v; o.frustumCulled = f; } } await even();
+    if (meten && !this.gemeten) { const gl = r.getContext(), px = new Uint8Array(4), u = this.lens.u.open, meet = () => { const o = u.value; u.value = 1; A.teken(.4); this.nieuw = true; A.teken(.45); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = performance.now(); for (let i = 0; i < 4; i++) A.teken(.5 + i * .03); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const d = (performance.now() - t) / 4; u.value = o; A.teken(0); return d; }; for (let i = 0; i < 3; i++) { const d = meet(); await even(); if (d < 24 || !this.zakken()) break; } this.gemeten = true; }
+  }
+  verzamel() { this.gloeiers = []; this.dyn.traverse(o => { if (o.gloeier) this.gloeiers.push(o); }); }
+  /** de echte lampen naar de felste bronnen van dit moment */
+  verdeel() {
+    const v = this.gloeiers.filter(g => { if (g.intensity <= 0) return false; for (let o = g; o; o = o.parent) if (!o.visible) return false; return true; }).sort((a, b) => b.intensity - a.intensity); this.pool.forEach((l, i) => { const g = v[i]; if (!g) { l.intensity = 0; return; } l.position.setFromMatrixPosition(g.matrixWorld); l.color.copy(g.color); l.intensity = g.intensity; l.distance = g.distance; l.decay = g.decay; });
+    const X = Object.values(GX).map(x => [Math.abs(x - this.fx) / 3.24, x]).sort((a, b) => a[0] - b[0]); this.lampen.forEach((l, i) => { l.position.x = X[i][1]; l.intensity = this.set.visible ? this.lampkracht * Math.max(0, Math.min(1, (1.5 - X[i][0]) * 2 + (this.cam.aspect > 1 ? .5 : 0))) : 0; });
+  }
   clear() {
+    this.dyn.children.forEach(c => { if (c.userData.acteur) return; c.traverse(o => { if (o.userData.acteur) return; o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) if (m?.map?.isCanvasTexture) m.map.dispose(); }); }); this.gloeiers = []; this.nieuw = true;
     this.dyn.clear(); this.set.visible = true; this.set.position.set(0, 0, 0); this.set.rotation.set(0, 0, 0); this.regie = null; this.schok = this.stoot = 0; this.licht({}); this.show(0, 0);
   }
   /** lichtstand per scène */
   licht({key = '#ffe3c0', sterkte = 265, rand = '#ffb877', randsterkte = 1.9, vul = '#a9c4ff', vulsterkte = .45, omgeving = .36, lucht = '#1a0f09', glans = .42, lampen = 1, straal = 1, warm = [1, 1, 1], wazig = 1, vig = .55} = {}) {
     this.glans = glans; this.key.color.set(key); this.key.intensity = sterkte; this.rim.color.set(rand); this.rim.intensity = randsterkte; this.fill.color.set(vul); this.fill.intensity = vulsterkte; this.s.environmentIntensity = omgeving; this.s.background.set(lucht); this.s.fog.color.set(lucht);
-    this.lampen.forEach(l => l.intensity = 11 * lampen); this.kegels.forEach(k => k.material.uniforms.a.value = .16 * straal * lampen); this.stof.material.opacity = .5 * straal; const u = this.lens.u; u.warm.value.set(...warm); u.wazig.value = wazig; u.vig.value = vig;
+    this.lampkracht = 11 * lampen; this.kegels.forEach(k => k.material.uniforms.a.value = .16 * straal * lampen); this.stof.material.opacity = .5 * straal; const u = this.lens.u; u.warm.value.set(...warm); u.wazig.value = wazig; u.vig.value = vig;
   }
   /** schuift het beeld omhoog als het scorepaneel in beeld komt */
   til(px, py = 0) { if (Math.abs(px) + Math.abs(py) > .5) this.cam.setViewOffset(this.w, this.h, py, px, this.w, this.h); else if (this.cam.view) this.cam.clearViewOffset(); }
@@ -69,19 +90,20 @@ export class Stage {
   spiegel(aan) {
     this.spU.sk.value = aan ? this.glans : 0; if (!aan) return; const r = this.r, w = Math.max(64, this.lens.rt.width >> 1), h = Math.max(64, this.lens.rt.height >> 1); if (!this.srt || this.srt.width !== w || this.srt.height !== h) { this.srt?.dispose(); this.srt = new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter}); }
     const c = this.cam, m = this.mc ??= new THREE.PerspectiveCamera(), F = this.mF ??= new THREE.Matrix4().makeScale(1, -1, 1); c.updateMatrixWorld(); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld.copy(F).multiply(c.matrixWorld).multiply(F); m.matrixWorldInverse.copy(F).multiply(c.matrixWorldInverse).multiply(F); m.projectionMatrix.copy(c.projectionMatrix); m.projectionMatrix.elements[9] *= -1; m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.near = c.near; m.far = c.far;
-    const v = this.vloer.visible; this.vloer.visible = false; r.shadowMap.autoUpdate = !v; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.srt); r.clear(); r.render(this.s, m); r.setRenderTarget(null); r.shadowMap.autoUpdate = true; this.vloer.visible = v; this.spU.sp.value = this.srt.texture; this.spU.sres.value.set(this.lens.rt.width, this.lens.rt.height);
+    const v = this.vloer.visible; this.vloer.visible = false; r.setRenderTarget(this.srt); r.clear(); r.render(this.s, m); r.setRenderTarget(null); this.vloer.visible = v; this.spU.sp.value = this.srt.texture; this.spU.sres.value.set(this.lens.rt.width, this.lens.rt.height);
   }
   /** showlicht: bewegende bundels boven de poortjes */
   show(t, k = 0, kl = ['#ff3d7f', '#ffb03d', '#3db8ff']) {
-    if (!this.bundels) { this.bundels = [...Array(10)].map((_, i) => { const g = new THREE.CylinderGeometry(.05, .95, 9, 28, 1, true); g.translate(0, -4.5, 0); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: 2, blending: THREE.AdditiveBlending, uniforms: {c: {value: new THREE.Color()}, a: {value: 0}}, vertexShader: 'varying vec2 u;varying vec3 n,v;void main(){u=uv;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float a;varying vec2 u;varying vec3 n,v;void main(){float f=pow(abs(dot(n,v)),1.8);float d=clamp(u.y,0.,1.);gl_FragColor=vec4(c*a*f*(d*d*1.4+.05)+vec3(1.)*a*f*pow(d,9.)*2.,1.);}'})); this.s.add(m); return m; }); this.zoek = [0, 1].map(i => { const l = new THREE.SpotLight('#fff', 0, 22, .30, .8, 1.4); l.position.set(i ? 5 : -5, 6.8, 1.1); this.s.add(l, l.target); return l; }); }
+    if (!this.bundels) { this.bundels = [...Array(10)].map((_, i) => { const g = new THREE.CylinderGeometry(.05, .95, 9, 28, 1, true); g.translate(0, -4.5, 0); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: 2, blending: THREE.AdditiveBlending, uniforms: {c: {value: new THREE.Color()}, a: {value: 0}}, vertexShader: 'varying vec2 u;varying vec3 n,v;void main(){u=uv;n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float a;varying vec2 u;varying vec3 n,v;void main(){float f=pow(abs(dot(n,v)),1.8);float d=clamp(u.y,0.,1.);gl_FragColor=vec4(c*a*f*(d*d*1.4+.05)+vec3(1.)*a*f*pow(d,9.)*2.,1.);}'})); this.s.add(m); return m; }); this.zoek = [0].map(i => { const l = new THREE.SpotLight('#fff', 0, 22, .30, .8, 1.4); l.position.set(i ? 5 : -5, 6.8, 1.1); this.s.add(l, l.target); return l; }); }
     this.bundels.forEach((b, i) => { b.visible = k > .01; if (!b.visible) return; const s = i % 2 ? 1 : -1; b.position.set((i - 4.5) * 1.55, 5.4, -1.2 - (i % 3) * .35); b.rotation.set(-.42 + Math.sin(t * 1.3 + i * .9) * .34, 0, s * .22 + Math.sin(t * 1.05 + i * 1.7) * .52); b.material.uniforms.c.value.set(kl[i % kl.length]); b.material.uniforms.a.value = k * (.20 + .10 * Math.sin(t * 6.6 + i * 2.1)); });
-    this.zoek.forEach((l, i) => { l.intensity = 48 * k; l.color.set(kl[i % kl.length]).lerp(this.wit ??= new THREE.Color('#fff1dc'), .55); l.target.position.set(this.fx + Math.sin(t * 1.4 + i * 3) * 2.6, .6, .2 + Math.cos(t * 1.1 + i) * .6); l.position.x = this.fx + (i ? 5 : -5); });
+    this.zoek.forEach((l, i) => { l.intensity = 70 * k; l.color.set(kl[i % kl.length]).lerp(this.wit ??= new THREE.Color('#fff1dc'), .55); l.target.position.set(this.fx + Math.sin(t * 1.4 + i * 3) * 2.6, .6, .2 + Math.cos(t * 1.1 + i) * .6); l.position.x = this.fx + (i ? 5 : -5); });
   }
   /** randkleuren van het laatste beeld, voor de balken van Safari */
   randen() { const c = this._rc ??= Object.assign(document.createElement('canvas'), {width: 1, height: 2}).getContext('2d', {willReadFrequently: true}), d = this.r.domElement, k = Math.max(2, d.height * .012 | 0); c.drawImage(d, 0, 0, d.width, k, 0, 0, 1, 1); c.drawImage(d, 0, d.height - k, d.width, k, 0, 1, 1, 1); const p = c.getImageData(0, 0, 1, 2).data; return [`rgb(${p[0]},${p[1]},${p[2]})`, `rgb(${p[4]},${p[5]},${p[6]})`]; }
   render(alleen = false) {
     this.size(); if (!alleen) { const T = performance.now() / 1000, p = this.stof.geometry.attributes.position, b = this.stof.userData.b; for (let i = 0; i < p.count; i++) p.setXY(i, b[i * 3] + Math.sin(T * .21 + i) * .16, (b[i * 3 + 1] + T * (.02 + (i % 7) * .004)) % 3.6); p.needsUpdate = true; }
-    if (!alleen) this.spiegel(this.zuinig < 1 && this.set.visible); this.lens.glas(this.glas(), this.h); this.lens.teken(this.s, this.cam, alleen);
+    if (!alleen) { // schaduw en spiegeling om en om, behalve bij een nieuwe camerastand
+      const om = this.nr++ % 2, n = this.nieuw; this.nieuw = false; this.verdeel(); const sp = this.niveau < 1 && this.set.visible; if (!sp) this.spU.sk.value = 0; else if (n || om) this.spiegel(true); this.r.shadowMap.needsUpdate = n || !om || !sp; } this.lens.glas(this.glas(), this.h); this.lens.teken(this.s, this.cam, alleen);
   }
 }
 /** eigen getekende cijfers als 3D-vorm */
