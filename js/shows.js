@@ -111,8 +111,9 @@ export const SHOWS = {
   vier: {titel: 'Vier op een rij', cast: ['ko', 'tuba', 'madame', 'henk'], dur: 9, snd: [[.6, 'fanfare'], [1.6, 'dans']],
     maak({st, a, add: put3}) {
       const ks = [['ko', 2, '#27405e'], ['tuba', 3, '#7a2530'], ['madame', 4, '#4b1f52'], ['henk', 1, '#1f4a3a']], ds = ks.map(([k, n, c]) => { const d = P.door(c); d.position.set(GX[n], 0, -1.72); put3(d); return d; }), cf = P.confetti(320, 13, 5.5); put3(cf);
-      const move = (b, beat) => { // vier maten, vier pasjes
-        const m = Math.floor(b / 4) % 4, s = S(b * PI), u = abs(S(b * PI)); const base = {hips: [S(b * PI / 2) * .08, u * .05 - .03, 0], hr: [0, 0, S(b * PI / 2) * .06], head: [0, 0, S(b * PI / 2) * .12], geluk: .8};
+      const move = b => { const m = Math.floor(b / 4), f = b - m * 4, nu = pas(b, m % 4); return m > 0 && f < 1.1 ? mix(pas(b, (m - 1) % 4), nu, ease(f / 1.1)) : nu; }; // pasjes lopen in elkaar over
+      const pas = (b, m) => { // vier maten, vier pasjes
+        const s = S(b * PI), u = abs(S(b * PI)); const base = {hips: [S(b * PI / 2) * .08, u * .05 - .03, 0], hr: [0, 0, S(b * PI / 2) * .06], head: [0, 0, S(b * PI / 2) * .12], geluk: .8};
         if (m === 0) return {...base, L: [1.0, 1.55 + s * .28, .3], R: [-1.0, 1.55 - s * .28, .3], Lf: [.5, .8, .2], Rf: [-.5, .8, .2], Lpn: [0, 0, 1], Rpn: [0, 0, 1]};
         if (m === 1) return {...base, ...CLAP(clamp(1 - u * 1.3), 1.25)};
         if (m === 2) return {...base, L: [.55 + S(b * PI / 2) * .45, 1.95, .3], R: [-.55 + S(b * PI / 2) * .45, 1.95, .3], Lf: [S(b * PI / 2) * .5, 1, 0], Rf: [S(b * PI / 2) * .5, 1, 0], Lpn: [0, 0, 1], Rpn: [0, 0, 1]};
@@ -120,7 +121,7 @@ export const SHOWS = {
       };
       return t => {
         ds.forEach(d => d.hinge.rotation.y = 1.72 * back((t - .5) / .7)); cf.update(t - 1.2);
-        ks.forEach(([k, n]) => { const b = Math.max(0, t - 1.6) * 2.1, z = lerp(-2.6, -.25, step(t, .9, 1.7)); put(a[k], GX[n], 0, z); const w = walk(t, 1.8); let p = move(k === 'henk' ? b * .93 + 5.45 : b); if (k === 'henk') p = {...p, geluk: .3, schrik: .25, head: [0, -.5 + S(t * 1.3) * .2, .05], eyes: [.05, -.4]}; a[k].pose(t < 1.7 ? w : p, t); });
+        ks.forEach(([k, n]) => { const b = Math.max(0, t - 1.6) * 2.1, z = lerp(-2.6, -.25, step(t, .9, 1.7)); put(a[k], GX[n], 0, z); const w = walk(t, 1.8); let p = move(k === 'henk' ? b * .93 + 5.45 : b); if (k === 'henk') p = {...p, geluk: .3, schrik: .25, head: [0, -.5 + S(t * 1.3) * .2, .05], eyes: [.05, -.4]}; a[k].pose(t < 1.5 ? w : t < 2.0 ? mix(w, p, ease((t - 1.5) / .5)) : p, t); });
         if (st.cam.aspect < 1.4) { const x = track1([[0, -4.86], [2.6, -4.86], [3.6, -1.62], [4.4, -1.62], [5.4, 1.62], [6.0, 1.62], [7.0, 4.6], [9, 4.7]], t); st.frame({x, y: 1.7, w: 3.6, h: 4.2, yaw: .0}); } else st.frame({x: 0, y: 1.9, w: 13.0 - 1.2 * step(t, 2, 9), h: 4.6, pitch: .07});
       }; }},
   vollebak: {titel: 'Volle bak', cast: ['henk'], dur: 8, snd: [[.6, 'rommel'], [2.2, 'rol'], [2.5, 'bonk'], [2.9, 'bonk'], [3.3, 'rol'], [5.4, 'plop'], [5.7, 'aww']],
@@ -194,7 +195,7 @@ export const SHOWS = {
       return t => {
         const br = S(t * 2.6) * .5 + .5; g.position.set(X + .55, .075, 1.35); g.rotation.set(.18, .25, 0); g.scale.setScalar(1.13 * (1 + br * .02));
         const go = step(t, .3, 2.6), lay = step(t, 3.0, 3.9), bend = pulse(t, 2.6, 4.4, .5), lie = step(t, 4.7, 5.9); const hx = lerp(-2.6, -.55, go), carry = 1 - lay; 
-        const ang = lie * (PI / 2 - .10); henk.root.position.set(hx - lie * .55, lie * .46, lerp(.55, .50, go)); henk.root.rotation.set(0, lerp(PI / 2, .35, step(t, 4.4, 5.2)) * (1 - 0 * lie), 0); henk.root.rotation.order = 'YXZ'; henk.root.rotation.z = 0; if (lie > 0) { henk.root.rotation.y = lerp(.35, 0, lie); henk.root.rotation.z = -ang; henk.root.position.set(lerp(hx, -2.35, lie), lie * .60, .62); }
+        const ang = lie * (PI / 2 - .10); henk.root.position.set(hx - lie * .55, lie * .46, lerp(.55, .50, go)); henk.root.rotation.set(0, lerp(PI / 2, .35, step(t, 3.9, 4.7)), 0); henk.root.rotation.order = 'YXZ'; henk.root.rotation.z = 0; if (lie > 0) { henk.root.rotation.y = lerp(.35, 0, lie); henk.root.rotation.z = -ang; henk.root.position.set(lerp(hx, -2.35, lie), lie * .60, lerp(.50, .62, lie)); }
         const w = t < 2.6 ? walk(t, 1.0, .13) : {}; let p = {...w, hips: [0, -.02 - bend * .16, bend * .05], sr: [bend * .28, 0, 0], cr: [bend * .25, 0, 0], L: [.34, 1.22 - bend * .38, .86], R: [-.34, 1.22 - bend * .38, .86], Lf: [0, -.1, 1], Rf: [0, -.1, 1], Lpn: [0, -1, 0], Rpn: [0, -1, 0], curlL: .8, curlR: .8, head: [.22, 0, 0], eyes: [.25, 0], geluk: .5}; if (t < 2.6) p.schrik = .2;
         p = mix(p, {geluk: .8, L: [.6, 1.2, .5], R: [-.6, 1.2, .5], head: [.1, .1, 0]}, step(t, 4.2, 4.7)); p = mix(p, {L: [.35, 1.85, .45], R: [-.05, 1.70, .62], Lf: [-.5, .7, 0], Rf: [.6, .6, 0], Lpn: [-1, 0, 0], Rpn: [1, 0, -.3], knipper: 1, geluk: 0, mond: br * .5, head: [0, -.05, .12], FL: [.0, .10, .15], hips: [0, 0, 0]}, lie); henk.pose(p, t);
         const wx = X + .55, wz = 1.35, k = lay; d.position.set(lerp(hx + 1.02, wx, k), lerp(1.12, 0, k * k), lerp(.55, wz, k)); d.drape((x, z) => .035 + .11 * Math.exp(-(((x * x + z * z) / .16) ** 1.6)), k); d.scale.setScalar(lerp(.55, .74, k)); d.visible = true; if (k > .99) { g.position.z = 1.20; d.position.z = 1.62; d.scale.set(.72, 1 + br * .05, .62); }

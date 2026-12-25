@@ -49,7 +49,9 @@ De eerste keer loopt de app met je door naam, schijf en puntentelling. Elke spel
 - `js/geluid.js`: alle geluiden worden in de browser gemaakt, er zitten geen opnames in.
 - `js/glas.js`, `js/randen.js`: glazen bediening en de kleur achter de balken van Safari.
 
-Alles wordt klaargezet terwijl de titel in beeld staat (`warm()` in `js/stage.js`): materialen, texturen, geluid en een snelheidsmeting. Het aantal echte lampen staat vast; een lamp in een rekwisiet is een `Gloeier` en leent er een. Voeg dus geen nieuwe `PointLight` toe, want dan moeten alle materialen midden in een film opnieuw worden berekend. Op tragere apparaten gaat eerst de spiegeling uit en daarna de scherpte omlaag. Die keuze blijft een dag bewaard.
+Alles wordt klaargezet terwijl de titel in beeld staat (`warm()` in `js/stage.js`): materialen, texturen, geluid en een snelheidsmeting. Het aantal echte lampen staat vast; een lamp in een rekwisiet is een `Gloeier` en leent er een. Voeg dus geen nieuwe `PointLight` toe, want dan moeten alle materialen midden in een film opnieuw worden berekend. Op tragere apparaten gaat eerst de spiegeling uit en daarna de scherpte omlaag. Die keuze blijft een dag bewaard. Met `?fps` achter het adres zie je tijdens een film de snelheid en de gekozen stand.
+
+Bewegingen lopen door langs tussenhoudingen (`track()` in `js/actors.js`) en wat geen veer heeft, glijdt naar zijn nieuwe stand. Na een nieuwe export uit Blender: haal elk bestand door `gereedschap/haar-licht.mjs`, dat halveert het aantal driehoekjes in het haar.
 
 ## Opbouw
 

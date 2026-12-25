@@ -56,10 +56,10 @@ vec3 zacht(vec2 u,float l){vec2 p=exp2(l)*.5/res;vec3 m=vec3(1.6);return (min(lo
 void main(){vec3 gl=zacht(u,4.)*.42+zacht(u,5.)*.33+zacht(u,6.)*.25,s=vec3(0.);float sl=log2(res.x*.03)+.3;for(int i=1;i<9;i++){float f=float(i);vec2 o=vec2(f*.03,0.);s+=(max(lod(u+o,sl)-1.3,0.)+max(lod(u-o,sl)-1.3,0.))*exp(-f*.42);}gl_FragColor=vec4(max(gl-.85,0.)*.22+min(s*.10,vec3(.35))*vec3(.62,.70,1.),1.);}`})); this.gquad.frustumCulled = false; this.gs = new THREE.Scene(); this.gs.add(this.gquad);
     this.leeg = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.leeg.needsUpdate = true;
   }
-  maat(w, h, dpr) {
-    if (this.rt && this.rt.width === w && this.rt.height === h) return; this.rt?.depthTexture?.dispose(); this.rt?.dispose();
+  maat(w, h, dpr, samples = 4) {
+    if (this.rt && this.rt.width === w && this.rt.height === h && this.rt.samples === samples) return; this.rt?.depthTexture?.dispose(); this.rt?.dispose();
     const dt = new THREE.DepthTexture(w, h); dt.type = THREE.UnsignedIntType;
-    this.rt = new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthTexture: dt}); this.u.res.value.set(w, h); this.u.dpr.value = dpr; this.br?.dispose(); this.br = new THREE.WebGLRenderTarget(Math.max(32, w / 6 | 0), Math.max(32, h / 6 | 0), {type: THREE.HalfFloatType, depthBuffer: false}); this.u.tB.value = this.br.texture;
+    this.rt = new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, samples, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthTexture: dt}); this.u.res.value.set(w, h); this.u.dpr.value = dpr; this.br?.dispose(); this.br = new THREE.WebGLRenderTarget(Math.max(32, w / 6 | 0), Math.max(32, h / 6 | 0), {type: THREE.HalfFloatType, depthBuffer: false}); this.u.tB.value = this.br.texture;
   }
   /** glazen vlakken: [{x,y,w,h,r,waas,tint,sterk,schaduw,druk}] in CSS-pixels */
   glas(lijst, H) {

@@ -35,9 +35,10 @@ const N = (n, s = 1) => ({normalMap: tex(n), normalScale: new THREE.Vector2(s, s
 const wool = (c, t) => P({color: c, vertexColors: true, map: tex(t, true), ...N(t + '_n', .6), roughness: .95, sheen: .25, sheenRoughness: .6, sheenColor: new THREE.Color(c).lerp(new THREE.Color('#fff'), .15)});
 const cloth = (c, r = .85, n = .5) => P({color: c, vertexColors: true, ...N('stof_n', n), roughness: r, sheen: .2, sheenColor: new THREE.Color(c).lerp(new THREE.Color('#fff'), .15)});
 const metal = (c, r = .25) => P({color: c, metalness: 1, roughness: r});
+const H = r => new THREE.MeshStandardMaterial({vertexColors: true, roughness: r});
 const MAT = {
   huid: () => P({vertexColors: true, ...N('huid_n', .28), roughness: .55, sheen: .15, sheenRoughness: .5, sheenColor: '#ff7a55'}),
-  gezichtshaar: () => P({vertexColors: true, roughness: .55}), haar: () => P({vertexColors: true, roughness: .5}), bont: () => P({vertexColors: true, roughness: .85}),
+  gezichtshaar: () => H(.55), haar: () => H(.5), bont: () => H(.85),
   oog: c => P({map: tex(c.eye, true), roughness: .06, clearcoat: 1, clearcoatRoughness: .02}), tand: () => P({color: '#e6d8b4', roughness: .25, clearcoat: .5}),
   hemd: () => P({vertexColors: true, map: tex('ruit_hemd', true), roughness: .8}), brei: c => wool(c.brei, 'brei'), boord: c => wool(c.boord, 'boord'),
   knoop: () => P({color: '#c79a5e', roughness: .35, clearcoat: .5}), strik: () => cloth('#7d1f2c', .55), suede: () => P({color: '#8a5530', roughness: .95, sheen: .4, side: 2}), nagel: () => P({vertexColors: true, roughness: .3, clearcoat: .4}),
@@ -75,13 +76,18 @@ export function mix(a, b, k) {
   }
   return o;
 }
-/** keys: [[tijd, houding], ...], vloeiend ertussen */
+/** keys: [[tijd, houding], ...]. De beweging loopt door langs tussenstanden en komt alleen tot rust waar de houding echt stilstaat of omkeert */
+const helling = (a, b, c, h0, h1) => { const p = (b - a) / h0, q = (c - b) / h1; return p * q <= 0 ? 0 : 3 * (h0 + h1) / ((2 * h1 + h0) / p + (h1 + 2 * h0) / q); };
 export function track(keys, t) {
-  if (t <= keys[0][0]) return mix(keys[0][1], keys[0][1], 0);
-  for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) return mix(keys[i - 1][1], keys[i][1], ease((t - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0])));
-  const l = keys[keys.length - 1][1]; return mix(l, l, 0);
+  const n = keys.length; if (t <= keys[0][0]) return mix(keys[0][1], keys[0][1], 0); if (t >= keys[n - 1][0]) return mix(keys[n - 1][1], keys[n - 1][1], 0);
+  let i = 1; while (t >= keys[i][0]) i++; const K0 = keys[i - 2], K1 = keys[i - 1], K2 = keys[i], K3 = keys[i + 1], h = K2[0] - K1[0], k = (t - K1[0]) / h, h0 = K0 && K1[0] - K0[0], h1 = K3 && K3[0] - K2[0];
+  const c1 = k * k * (3 - 2 * k), c2 = h * k * (1 - k) ** 2, c3 = h * k * k * (k - 1), G = (a, b, c, d) => b + (c - b) * c1 + (h0 ? helling(a, b, c, h0, h) : 0) * c2 + (h1 ? helling(b, c, d, h, h1) : 0) * c3, o = {};
+  for (const m in NEUTRAL) { const N0 = NEUTRAL[m], b = K1[1][m] ?? N0, c = K2[1][m] ?? N0, a = K0 ? K0[1][m] ?? N0 : b, d = K3 ? K3[1][m] ?? N0 : c;
+    if (typeof N0 === 'number') o[m] = G(a, b, c, d); else if (!b || !c) o[m] = k < .5 ? b : c; else o[m] = b.map((_, q) => G(a ? a[q] : b[q], b[q], c[q], d ? d[q] : c[q])); }
+  return o;
 }
 
+const GLAD = [['Lp', .06], ['Rp', .06], ['FL', .032], ['FR', .032], ['frL', .04], ['frR', .04], ['curlL', .045], ['curlR', .045], ['geluk', .05], ['teleur', .06], ['schrik', .03], ['mond', .025]];
 export class Actor {
   static async make(who) {
     const c = CAST[who], g = await loadCharacter(c.file); return new Actor(who, c, clone(g.scene));
@@ -92,7 +98,7 @@ export class Actor {
     scene.traverse(o => {
       if (o.isBone) { this.b[o.name] = o; this.rw[o.name] = o.getWorldPosition(V()); this.rq[o.name] = o.getWorldQuaternion(new THREE.Quaternion()); }
       if (o.isMesh) {
-        const n = o.material.name || o.name; o.material = matFor(n, who, c); o.castShadow = !['oog', 'tand', 'nagel'].includes(n); o.receiveShadow = true; o.frustumCulled = false;
+        const n = o.material.name || o.name; o.material = matFor(n, who, c); o.castShadow = !['oog', 'tand', 'nagel', 'haar', 'gezichtshaar', 'bont'].includes(n); o.receiveShadow = true; o.frustumCulled = false;
         if (o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) this.morphs.push(o);
       }
     });
@@ -122,6 +128,8 @@ export class Actor {
       p[k] = p[k].map((x, i) => { const xd = clamp((x - st.x[i]) / dt, -14, 14); st.x[i] = x; for (let q = 0; q < n; q++) { st.y[i] += h * st.v[i]; st.v[i] += h * (x + k3 * xd - st.y[i] - k1 * st.v[i]) / Math.max(k2, h * k1); } return st.y[i]; });
     } else for (const k in V2) s.d[k] = {y: [...p[k]], v: [0, 0, 0], x: [...p[k]]};
     if (dt > 0 && dt < .12) { const y = Y.y + p.hips[1], v = clamp((y - s.y) / dt, -4, 4); s.y = y; for (let q = 0; q < n; q++) { s.sv += h * ((v * .038 - s.sq) * 620 - s.sv * 17); s.sq += h * s.sv; } s.sq = clamp(s.sq, -.10, .10); const sway = clamp((Y.x - s.x) / dt, -3, 3); s.x = Y.x; p.sr = [p.sr[0], p.sr[1], p.sr[2] + 0 * sway]; }
+    // wat geen veer heeft, glijdt in een paar beeldjes naar zijn nieuwe stand in plaats van te springen
+    const glad = dt > 0 && dt < .12, G = this.gl ??= {}; this.kh = glad ? 1 - Math.exp(-dt / .052) : 1; for (const [k, tau] of GLAD) { const x = p[k]; if (!G[k] || !glad) G[k] = Array.isArray(x) ? [...x] : x; else { const e = 1 - Math.exp(-dt / tau); if (Array.isArray(x)) for (let i = 0; i < 3; i++) G[k][i] += (x[i] - G[k][i]) * e; else G[k] += (x - G[k]) * e; } p[k] = Array.isArray(x) ? [...G[k]] : G[k]; }
     const q = this.schaal || 1, z = s.sq; R.scale.set(q * (1 - z * .55), q * (1 + z), q * (1 - z * .55));
   }
   pose(p, time = null) {
@@ -147,6 +155,8 @@ export class Actor {
       const T = p[s], pv = p[s + 'p'], me = this[s];
       limb('armU_' + s, 'armF_' + s, 'hand_' + s, 'chest', V(T[0] * c.wx, T[1] + c.lf, T[2]), V(...pv), me.pole);
       A['hand_' + s] = p[s + 'f'] ? basis(V(...p[s + 'f']), V(...(p[s + 'pn'] || [0, 0, 1]))).multiply(me.hq.clone().invert()) : A['armF_' + s].clone();
+      // pols: draai ten opzichte van de onderarm, zodat hij de arm wel direct volgt
+      const pl = A['armF_' + s].clone().invert().multiply(A['hand_' + s]), hv = this.hv ??= {}; if (time === null || !hv[s] || this.kh === 1) hv[s] = pl.clone(); else hv[s].slerp(pl, this.kh); A['hand_' + s] = A['armF_' + s].clone().multiply(hv[s]);
       this._set('hand_' + s, A['hand_' + s], A['armF_' + s]);
       const ax = me.f.clone().cross(me.p).normalize(); this._set('fing_' + s, A['hand_' + s].clone().multiply(new THREE.Quaternion().setFromAxisAngle(ax, p['curl' + s] + br * .02)), A['hand_' + s]);
       const F = p['F' + s], ft = D['foot_' + s].clone().add(V(...F)); limb('leg1_' + s, 'leg2_' + s, 'foot_' + s, 'hips', ft, V(0, 0, 1), V(0, 0, 1));
