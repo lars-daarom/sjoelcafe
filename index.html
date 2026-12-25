@@ -16,15 +16,18 @@
 <script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>
 </head>
 <body>
+<div class="edge-top" aria-hidden="true"></div><div class="edge-bottom" aria-hidden="true"></div>
+<picture id="achter" hidden><source media="(orientation:landscape)" srcset="assets/groep_l.webp"><img src="assets/groep_p.webp" alt=""></picture>
+<canvas id="doek" aria-hidden="true"></canvas>
 <div id="app"></div>
+<nav id="tabs" class="glas" data-glas aria-label="Hoofdmenu" hidden></nav>
 <div id="show" hidden role="dialog" aria-modal="true" aria-label="Animatie">
-  <canvas id="doek"></canvas>
-  <div class="sh-top"><p id="shNaam"></p><button class="rond" id="shSluit" aria-label="Animatie overslaan"></button></div>
-  <div class="sh-laad" id="shLaad"><img src="icons/schijf.webp" alt=""><span>De bewoners komen eraan</span></div>
-  <div class="sh-onder" id="shOnder"><output id="shScore">0</output><h2 id="shTitel"></h2><div class="sh-knop"><button class="rond" id="shWeer" aria-label="Animatie opnieuw bekijken"></button><button class="hoofd" id="shVerder"></button></div></div>
+  <div class="kaart" id="kaart" aria-hidden="true"></div>
+  <div class="sh-top"><div class="wie glas" data-glas data-licht id="shNaam"></div><button class="rond glas" data-glas data-licht id="shSluit" aria-label="Animatie overslaan"></button></div>
+  <section class="sh-onder glas" data-glas id="shOnder"><div class="sh-stand"><output id="shScore" aria-live="polite"></output><div><h2 id="shTitel"></h2><p id="shInfo"></p></div></div><div class="sh-knop"><button class="rond vol" id="shWeer" aria-label="Animatie opnieuw bekijken"></button><button class="rond vol" id="shFout" aria-label="Deze beurt aanpassen"></button><button class="hoofd" id="shVerder"></button></div></section>
 </div>
-<dialog id="vel"></dialog>
-<div id="meld" role="status" aria-live="polite"></div>
+<dialog id="vel" class="glas"></dialog>
+<div id="meld" class="glas" role="status" aria-live="polite"></div>
 <noscript>Zet JavaScript aan om het Sjoelcafé te openen.</noscript>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -36,6 +36,21 @@ De bovenste regel die past wint. De grenzen staan in `js/rules.js`.
 | 40 t/m 59 | Eerst koffie |
 | 1 t/m 39 | In slaap gesukkeld |
 
+## Spelers en selfies
+
+De eerste keer loopt de app met je door naam, schijf en puntentelling. Elke speler kiest een selfie, een eigen foto of een van de buren. De selfie staat daarna op de schijf in het spel en in de animaties. Foto's blijven op het apparaat en gaan nergens heen. De camera werkt alleen via https en na toestemming.
+
+## Beeld en geluid
+
+- `js/lens.js`: de camera-afwerking. Scherptediepte, gloed, lichtstrepen, kleurgradatie, overgangen en het glas dat het 3D-beeld breekt.
+- `js/regie.js`: per animatie de kleuren, camerashots, slow motion, showlicht, vonkenfonteinen en publieksgeluid.
+- `js/fx.js`: vuur, rook, kaarsvlam, vonken en maan, gerekend met ruis.
+- `js/stage.js`: decor, licht en de spiegelende vloer (een tweede camera onder de vloer; geen live ray tracing).
+- `js/geluid.js`: alle geluiden worden in de browser gemaakt, er zitten geen opnames in.
+- `js/glas.js`, `js/randen.js`: glazen bediening en de kleur achter de balken van Safari.
+
+Op tragere apparaten gaat eerst de spiegeling uit en daarna de scherpte omlaag.
+
 ## Opbouw
 
 - `js/app.js` schermen en spelverloop, `js/rules.js` telling en keuze van de animatie

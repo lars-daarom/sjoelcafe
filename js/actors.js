@@ -22,13 +22,13 @@ export const loadCharacter = n => files[n] ??= loader.loadAsync(`assets/${n}.glb
 
 // Wie is wie: bestand, kleuren, maten (wx = breedte, lf = extra hoogte)
 export const CAST = {
-  henk:    {file: 'henk',    wx: 1,   lf: 0,    brei: '#2f6a50', boord: '#7a2530', eye: 'oog_blauw'},
-  ko:      {file: 'ko',      wx: .74, lf: .16,  brei: '#d59a2c', boord: '#27405e', broek: '#27405e', eye: 'oog_groen'},
-  co:      {file: 'ko',      wx: .74, lf: .16,  brei: '#355d86', boord: '#d59a2c', broek: '#6b4a2f', eye: 'oog_groen'},
-  tuba:    {file: 'tuba',    wx: 1.06, lf: 0,   jas: '#8e1f2b', eye: 'oog_bruin'},
-  trom:    {file: 'trom',    wx: .84, lf: .05,  jas: '#8e1f2b', eye: 'oog_groen'},
-  trompet: {file: 'trompet', wx: .79, lf: -.02, jas: '#8e1f2b', eye: 'oog_bruin'},
-  madame:  {file: 'madame',  wx: .82, lf: .12,  eye: 'oog_groen'},
+  henk:    {file: 'henk', lid: '#cf9271', hs: [1, 1, 1],    wx: 1,   lf: 0,    brei: '#2f6a50', boord: '#7a2530', eye: 'oog_blauw'},
+  ko:      {file: 'ko', lid: '#dba585', hs: [0.86, 1.06, 0.92],      wx: .74, lf: .16,  brei: '#d59a2c', boord: '#27405e', broek: '#27405e', eye: 'oog_groen'},
+  co:      {file: 'ko', lid: '#dba585', hs: [0.86, 1.06, 0.92],      wx: .74, lf: .16,  brei: '#355d86', boord: '#d59a2c', broek: '#6b4a2f', eye: 'oog_groen'},
+  tuba:    {file: 'tuba', lid: '#c98b6a', hs: [1.05, 0.95, 1.02],    wx: 1.06, lf: 0,   jas: '#8e1f2b', eye: 'oog_bruin'},
+  trom:    {file: 'trom', lid: '#dea98b', hs: [0.92, 1, 0.95],    wx: .84, lf: .05,  jas: '#8e1f2b', eye: 'oog_groen'},
+  trompet: {file: 'trompet', lid: '#7d4c30', hs: [0.9, 0.94, 0.95], wx: .79, lf: -.02, jas: '#8e1f2b', eye: 'oog_bruin'},
+  madame:  {file: 'madame', lid: '#8d6f94', hs: [0.9, 1, 0.94],  wx: .82, lf: .12,  eye: 'oog_groen'},
 };
 const P = o => new THREE.MeshPhysicalMaterial(o);
 const N = (n, s = 1) => ({normalMap: tex(n), normalScale: new THREE.Vector2(s, s)});
@@ -103,15 +103,30 @@ export class Actor {
     }
     // vaste houvasten met assen gelijk aan het personage
     this.grip = {}; for (const n of ['hand_L', 'hand_R', 'head', 'chest', 'hips']) { const g = new THREE.Group(); g.quaternion.copy(this.rq[n]).invert(); this.b[n].add(g); this.grip[n] = g; }
+    // oogleden: twee halve bollen per oog die dichtdraaien
+    const lm = new THREE.MeshPhysicalMaterial({color: c.lid, ...{normalMap: tex('huid_n'), normalScale: new THREE.Vector2(.2, .2)}, roughness: .55, side: 2}), lg = new THREE.SphereGeometry(.1515, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), hk = new THREE.Group(); hk.quaternion.copy(this.rq.head).invert(); this.b.head.add(hk); this.lid = [];
+    for (const s of ['L', 'R']) { const e = new THREE.Group(); e.position.copy(r['eye_' + s]).sub(r.head); e.scale.set(...c.hs); const b = new THREE.Mesh(lg, lm), o = new THREE.Mesh(lg, lm); e.add(b, o); hk.add(e); b.receiveShadow = o.receiveShadow = true; this.lid.push([b, o]); }
     this.pose({});
   }
   _set(n, A, Ap) { // A = opgetelde draaiing van dit bot, Ap = die van de ouder
     const b = this.b[n], pn = b.parent.isBone ? b.parent.name : null, pw = (pn ? Ap.clone().multiply(this.rq[pn]) : b.parent.getWorldQuaternion(new THREE.Quaternion()).premultiply(this.root.getWorldQuaternion(new THREE.Quaternion()).invert()));
     b.quaternion.copy(pw.invert().multiply(A.clone().multiply(this.rq[n])));
   }
+  /** laat hoofd, armen en romp naveren; springt de tijd, dan begint de veer opnieuw */
+  veer(p, t) {
+    const dt = t - (this.vt ?? -9); this.vt = t; const R = this.root, Y = R.position; if (!(dt > 0 && dt < .12)) { this.vs = null; }
+    const s = this.vs ??= {d: {}, y: Y.y + p.hips[1], sq: 0, sv: 0, x: Y.x}; const n = Math.max(1, Math.ceil(dt / .009)), h = dt / n;
+    const V2 = {hips: [5.2, .55, .9], head: [3.4, .42, .35], nr: [3.8, .5, .4], cr: [4, .5, .6], sr: [4.4, .55, .7], hr: [4.8, .55, .8], L: [5, .52, .8], R: [5, .52, .8]}; if (this.strak) { delete V2.L; delete V2.R; delete V2.hips; }
+    if (dt > 0 && dt < .12) for (const k in V2) {
+      const [f, ze, r] = V2[k], w = 2 * Math.PI * f, k1 = ze / (Math.PI * f), k2 = 1 / (w * w), k3 = r * ze / w, st = s.d[k] ??= {y: [...p[k]], v: [0, 0, 0], x: [...p[k]]};
+      p[k] = p[k].map((x, i) => { const xd = clamp((x - st.x[i]) / dt, -14, 14); st.x[i] = x; for (let q = 0; q < n; q++) { st.y[i] += h * st.v[i]; st.v[i] += h * (x + k3 * xd - st.y[i] - k1 * st.v[i]) / Math.max(k2, h * k1); } return st.y[i]; });
+    } else for (const k in V2) s.d[k] = {y: [...p[k]], v: [0, 0, 0], x: [...p[k]]};
+    if (dt > 0 && dt < .12) { const y = Y.y + p.hips[1], v = clamp((y - s.y) / dt, -4, 4); s.y = y; for (let q = 0; q < n; q++) { s.sv += h * ((v * .038 - s.sq) * 620 - s.sv * 17); s.sq += h * s.sv; } s.sq = clamp(s.sq, -.10, .10); const sway = clamp((Y.x - s.x) / dt, -3, 3); s.x = Y.x; p.sr = [p.sr[0], p.sr[1], p.sr[2] + 0 * sway]; }
+    const q = this.schaal || 1, z = s.sq; R.scale.set(q * (1 - z * .55), q * (1 + z), q * (1 - z * .55));
+  }
   pose(p, time = null) {
-    p = {...NEUTRAL, ...p}; const {rw, c} = this; let br = 0, blink = p.knipper;
-    if (time !== null) { const t = time + this.seed; br = Math.sin(t * 1.9); const q = (t * .27 + this.seed) % 1; blink = Math.max(blink, q < .035 ? Math.sin(q / .035 * Math.PI) : 0); }
+    p = {...NEUTRAL, ...p}; if (time !== null) { const e = Math.floor(time * 1.15 + this.seed), h_ = a => { const x = Math.sin(a * 127.1) * 43758.5453; return x - Math.floor(x) - .5; }; p.eyes = [p.eyes[0] + h_(e + 7) * .07, p.eyes[1] + h_(e) * .16]; this.veer(p, time); } const {rw, c} = this; let br = 0, blink = p.knipper;
+    if (time !== null) { const t = time + this.seed; br = Math.sin(t * 1.9); const q = (t * .27 + this.seed) % 1; blink = Math.max(blink, q < .045 ? Math.sin(q / .045 * Math.PI) ** .7 : 0); }
     const I = new THREE.Quaternion(), D = this.rwLocal ??= Object.fromEntries(Object.entries(rw).map(([k, v]) => [k, v.clone()]));
     const pos = {}, A = {};
     A.hips = Qe(...p.hr); pos.hips = D.hips.clone().add(V(...p.hips));
@@ -138,7 +153,8 @@ export class Actor {
       A['foot_' + s] = Qe(...p['fr' + s]); this._set('foot_' + s, A['foot_' + s], A['leg2_' + s]);
     }
     this.pos = pos;
-    for (const m of this.morphs) { const d = m.morphTargetDictionary, f = m.morphTargetInfluences; for (const k of ['geluk', 'teleur', 'schrik', 'mond']) if (k in d) f[d[k]] = p[k]; if ('knipper' in d) f[d.knipper] = blink * (1 - .45 * p.geluk); }
+    for (const m of this.morphs) { const d = m.morphTargetDictionary, f = m.morphTargetInfluences; for (const k of ['geluk', 'teleur', 'schrik', 'mond']) if (k in d) f[d[k]] = p[k]; }
+    const lk = clamp(blink); for (const [b, o] of this.lid) { b.visible = o.visible = lk > .03; b.rotation.x = lerp(-.75, .26, lk); o.rotation.x = Math.PI + lerp(.95, .26 - .02, lk); }
     return this;
   }
 }

@@ -11,24 +11,39 @@ const walk = (t, f = 1.5, s = .17) => { const p = t * f * 2 * PI; return {hips: 
 const HOLD = {R: [-.49, 1.0, .80], Rp: [-1, -.5, -.3], Rf: [.95, .22, .02], Rpn: [.10, .16, -1]};
 const WAVE = t => ({L: [1.08 + S(t * 9) * .06, 1.86, .22], Lf: [.12 + S(t * 9) * .38, 1, .08], Lpn: [0, -.1, 1], Lp: [.8, -1, -.3]});
 const WL = 'poseer';
-const hug = h => { const g = P.guest(.30); g.position.set(.05, .015, .765); g.rotation.set(-.24, 0, -.14); h.grip.chest.add(g); return g; };
-const CLAP = (k, y = 1.2) => ({L: [.10 + .30 * (1 - k), y, .92], R: [-.10 - .30 * (1 - k), y, .92], Lf: [-.25, .8, .55], Rf: [.25, .8, .55], Lpn: [-1, 0, .1], Rpn: [1, 0, .1], Lp: [1, -.6, -.2], Rp: [-1, -.6, -.2]});
+const hug = h => { const g = P.guest(.30, true); g.position.set(.05, .015, .765); g.rotation.set(-.24, 0, -.14); h.grip.chest.add(g); return g; };
+const CLAP = (k, y = 1.2) => ({L: [.09 + .50 * (1 - k), y + .10 * (1 - k), .94], R: [-.09 - .50 * (1 - k), y + .02 * (1 - k), .94], Lf: [-.12 + .3 * (1 - k), .85, .5], Rf: [.12 - .3 * (1 - k), .75, .6], cr: [.03 * k, 0, 0], head: [.05 * k, 0, 0], Lpn: [-1, 0, .1], Rpn: [1, 0, .1], Lp: [1, -.6, -.2], Rp: [-1, -.6, -.2]});
 const clapK = (t, bpm, off = 0) => { const p = ((t + off) * bpm / 60) % 1; return p < .16 ? 1 - p / .16 * .0 : p < .5 ? 1 - ease((p - .16) / .34) : ease((p - .5) / .5) ** 2; };
 const DROOP = {sr: [.10, 0, 0], cr: [.16, 0, 0], nr: [.10, 0, 0], head: [.14, 0, .05], hips: [0, -.03, 0], L: [.80, .72, .18], R: [-.80, .72, .18]};
+// thuis: iedereen staat klaar en leeft een beetje
+const THUIS = {ko: [-2.45, -.75, .2], co: [-1.5, -1.0, .1], tuba: [2.6, -.55, -.22], trom: [1.62, -1.0, -.1], trompet: [3.55, -1.0, -.3], madame: [.62, -.75, -.05], henk: [-.42, .35, .05]};
 const portrait = st => st.cam.aspect < .9;
 const night = st => { st.set.visible = false; };
 
 export const SHOWS = {
+  thuis: {titel: 'Sjoelcafé', cast: Object.keys(THUIS), dur: 1e6,
+    maak({st, a, add: put3}) {
+      const g = hug(a.henk);
+      return t => {
+        for (const k in THUIS) { const [x, z, r] = THUIS[k]; put(a[k], x, 0, z, r); }
+        const c = t % 9, w = pulse(c, .6, 3.2, .4), kijk = pulse(c, 4.4, 6.6, .4), wieg = i => ({hips: [S(t * .9 + i) * .025, 0, 0], hr: [0, 0, S(t * .9 + i) * .02]});
+        a.henk.pose({...wieg(0), ...mix({L: [.84, .82, .12]}, WAVE(t), w), hips: wieg(0).hips, ...HOLD, geluk: .35 + .45 * w, head: [kijk * .22, lerp(0, -.05, w), .05 * w], eyes: [kijk * .2, 0]}, t); g.face.set(kijk > .5 ? 'blij' : 'gewoon');
+        a.ko.pose({...wieg(1), geluk: .6, head: [0, .10 + S(t * .5) * .16, .05]}, t); a.co.pose({...wieg(1.2), geluk: .6, head: [0, .10 + S(t * .5) * .16, .05]}, t);
+        a.madame.pose({...wieg(2), geluk: .4, R: [-.5, 1.05, .55], Rf: [.6, .3, .5], Rpn: [0, -1, .2], head: [-.08, S(t * .37) * .3, 0]}, t);
+        a.tuba.pose({...wieg(3), geluk: .5, L: [.72, .95, .28], R: [-.72, .95, .28], Lf: [-.7, -.3, -.4], Rf: [.7, -.3, -.4], Lp: [1.4, .1, -.2], Rp: [-1.4, .1, -.2]}, t);
+        const q = pulse(c, 5.5, 8.2, .4); a.trom.pose({...wieg(4), geluk: .7, head: [0, -.15 - q * .35, -.05]}, t); a.trompet.pose({...wieg(5), geluk: .6, ...mix({}, {R: [-1.05, 1.8, .25], Rf: [-.2 + S(t * 8) * .3, 1, .1], Rpn: [0, 0, 1], Rp: [-1, -1, -.3]}, q)}, t);
+        st.frame(st.cam.aspect < 1 ? {x: .02, y: 1.58, w: 3.75, h: 3.5, pitch: .03, yaw: S(t * .16) * .05} : {x: .45, y: 1.7, w: 7.0, h: 3.9, pitch: .03, yaw: S(t * .16) * .05});
+      }; }},
   raket: {titel: 'Het café stijgt op', cast: ['henk', 'madame'], dur: 9, snd: [[.1, 'bel'], [.7, 'bel'], [1.0, 'rommel'], [2.7, 'lancering'], [5.2, 'fanfare']],
     maak({st, a, add: put3}) {
       night(st); const r = P.rocket(); put3(r); const gr = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, .5, 80), P.mats.hout); gr.position.y = -1.75; gr.receiveShadow = true; put3(gr);
       const pf = P.puffs(90), pf2 = P.puffs(40, '#cdb79c'); put3(pf, pf2); const n = 700, sp = new Float32Array(n * 3); for (let i = 0; i < n; i++) sp.set([(S(i * 91.7) * 43758.5 % 1) * 46, (S(i * 17.3) * 24634.6 % 1) * 70 + 30, -18 - abs(S(i * 7.7) * 9999 % 1) * 14], i * 3);
-      const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({color: '#fff3d6', size: .13, fog: false})); put3(stars);
-      const moon = new THREE.Mesh(new THREE.SphereGeometry(3.2, 48, 32), new THREE.MeshStandardMaterial({color: '#f3e2b8', emissive: '#a88b55', emissiveIntensity: .55, roughness: 1, fog: false})); moon.position.set(6.5, 43, -14); put3(moon);
-      for (const k of ['henk', 'madame']) { a[k].root.scale.setScalar(.40); r.add(a[k].root); } const g = hug(a.henk); g.face.set('oh'); const c0 = new THREE.Color('#34507f'), c1 = new THREE.Color('#080c1e');
+      const twinkel = 0, stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({color: '#fff3d6', size: .13, fog: false})); put3(stars);
+      const moon = P.maan(); moon.position.set(6.5, 43, -14); put3(moon);
+      for (const k of ['henk', 'madame']) { a[k].schaal = .40; r.add(a[k].root); } const g = hug(a.henk); g.face.set('oh'); const c0 = new THREE.Color('#34507f'), c1 = new THREE.Color('#080c1e');
       return t => {
         const up = t < 2.7 ? 0 : 1.15 * (t - 2.7) ** 2 * (t < 5.2 ? 1 : 0) + (t >= 5.2 ? 7.19 + 5.75 * (t - 5.2) + 1.2 * (t - 5.2) ** 2 : 0), sh = pulse(t, .9, 3.6, .8) * .035, fl = t < 1 ? 0 : t < 2.7 ? .25 + .2 * abs(S(t * 13)) : 1.15;
-        st.s.environmentIntensity = .7; r.position.set(S(t * 71) * sh, up + abs(S(t * 53)) * sh, 0); r.rotation.z = S(t * 2.1) * .05 * step(t, 3, 5); r.flame(fl, t);
+        r.position.set(S(t * 71) * sh, up + abs(S(t * 53)) * sh, 0); r.rotation.z = S(t * 2.1) * .05 * step(t, 3, 5); r.flame(fl, t); pf.gloed('#ff8c42', .9 * clamp(fl) * (1 - step(t, 3.2, 4.4))); pf2.gloed('#ff8c42', .7 * clamp(fl) * (1 - step(t, 3.2, 4.4)));
         pf.position.y = -1.5; pf.update(t, {on: 1, off: 3.6, spread: 5.5, size: .95, life: 1.9, rise: .7}); pf2.position.y = -1.5; pf2.update(t, {on: 2.6, off: 3.9, spread: 7, size: 1.2, life: 2, rise: 1.1});
         const n_ = step(t, 2.8, 5.6); st.s.background.copy(c0).lerp(c1, n_); st.s.fog.color.copy(st.s.background); stars.material.opacity = n_; stars.material.transparent = true;
         put(a.henk, 1.10, 1.12, 1.34, .1); a.henk.pose({...HOLD, ...WAVE(t), geluk: step(t, 3, 4), schrik: pulse(t, .9, 3.2) * .9, head: [0, -.1, .06 + S(t * 9) * .04]}, t);
@@ -38,8 +53,8 @@ export const SHOWS = {
       }; }},
   plakboek: {titel: 'Henks plakboek', cast: ['henk'], dur: 7, snd: [[1.7, 'plop'], [3.3, 'klap'], [3.9, 'fanfare']],
     maak({st, a, add: put3, score}) {
-      const tb = P.table(1.75, .98); tb.position.set(GX[1], 0, .95); const al = P.album(); al.position.set(GX[1], 1.0, .95); al.rotation.x = .0; const h = a.henk; put3(tb, al); const g = P.guest(.30); g.position.set(GX[1] + .80, 1.29, .82); g.rotation.y = -.35; put3(g);
-      const ph = new THREE.TextureLoader().load('assets/samen.webp'); ph.colorSpace = THREE.SRGBColorSpace; al.page.map = ph; al.photo.scale.set(1, 1, 1);
+      const tb = P.table(1.75, .98); tb.position.set(GX[1], 0, .95); const al = P.album(); al.position.set(GX[1], 1.0, .95); al.rotation.x = .0; const h = a.henk; put3(tb, al); const g = P.guest(.30, true); g.position.set(GX[1] + .80, 1.29, .82); g.rotation.y = -.35; put3(g);
+      const ph = new THREE.TextureLoader().load(P.krijgFoto() || 'assets/samen.webp'); ph.colorSpace = THREE.SRGBColorSpace; al.page.map = ph; al.photo.scale.set(1, 1, 1);
       al.score.map = P.textCanvas((c, w, h_) => { c.fillStyle = '#fbf5e6'; c.fillRect(0, 0, w, h_); c.strokeStyle = '#7a2530'; c.lineWidth = 14; c.strokeRect(26, 26, w - 52, h_ - 52); c.fillStyle = '#7a2530'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${h_ * .46}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; c.fillText(score, w / 2, h_ * .46); c.font = `700 ${h_ * .10}px ui-rounded, system-ui, sans-serif`; c.fillText('RECORD', w / 2, h_ * .80); });
       const cf = P.confetti(200, 4, 5); cf.position.x = GX[1]; put3(cf);
       return t => {
@@ -52,7 +67,7 @@ export const SHOWS = {
       }; }},
   netniet: {titel: 'Net niet!', cast: ['henk'], dur: 7.5, snd: [[.8, 'hoest'], [1.4, 'hoest'], [2.0, 'lancering'], [3.6, 'bonk'], [4.1, 'bonk']],
     maak({st, a, add: put3}) {
-      const r = P.rocket(); r.scale.setScalar(.36); const pv = new THREE.Group(); pv.add(r); r.position.y = .18; put3(pv); const h = a.henk, g = hug(h), pf = P.puffs(46, '#8d8177'), pf2 = P.puffs(26, '#5c534c'); pf.position.set(-1.05, 0, .4); pf2.position.copy(pf.position); put3(pf, pf2);
+      const r = P.rocket(); r.scale.setScalar(.36); r.speel = .10; const pv = new THREE.Group(); pv.add(r); r.position.y = .18; put3(pv); const h = a.henk, g = hug(h), pf = P.puffs(46, '#8d8177'), pf2 = P.puffs(26, '#5c534c'); pf.position.set(-1.05, 0, .4); pf2.position.copy(pf.position); put3(pf, pf2);
       return t => {
         const cough = pulse(t, .75, 1.15, .12) + pulse(t, 1.35, 1.75, .12), up = t < 2 ? 0 : t < 2.9 ? .95 * ease((t - 2) / .9) : t < 3.6 ? .95 * (1 - ((t - 2.9) / .7) ** 2) : 0, fall = t < 3.6 ? 0 : Math.min(1, ((t - 3.6) / .55) ** 2), bn = t > 4.15 && t < 4.6 ? S((t - 4.15) / .45 * PI) * .07 : 0;
         pv.position.set(-1.05 + S(t * 60) * (cough + pulse(t, 1.9, 3)) * .018, up, .4); pv.rotation.z = fall * 1.42 - bn; r.flame(cough * .5 + pulse(t, 1.95, 2.95, .2) * (.8 + .3 * S(t * 40)), t); pf.update(t, {on: .8, off: 3.4, spread: 1.4, size: .30, life: 1.2, rise: .5}); pf2.update(t, {on: 4.05, off: 4.3, spread: 1.7, size: .36, life: 1.6, rise: .6});
@@ -63,7 +78,7 @@ export const SHOWS = {
       }; }},
   krekels: {titel: 'Krekels', cast: ['henk'], dur: 7.5, snd: [[.3, 'krekel'], [1.7, 'krekel'], [3.4, 'krekel'], [5.2, 'krekel']],
     maak({st, a, add: put3}) {
-      st.key.intensity = 190; st.s.environmentIntensity = .22; const h = a.henk, ck = P.clock(), cr = P.cricket(); ck.position.set(GX[1] - .85, 2.72, -4.85); put3(cr, ck); h.grip.hand_L; const w = P.clock(); w.scale.setScalar(.17); w.rotation.set(-PI / 2, 0, 0); w.position.set(.02, .03, .10); h.grip.hand_L.add(w);
+      const h = a.henk, ck = P.clock(), cr = P.cricket(); ck.position.set(GX[1] - .85, 2.72, -4.85); put3(cr, ck); h.grip.hand_L; const w = P.clock(); w.scale.setScalar(.17); w.rotation.set(-PI / 2, 0, 0); w.position.set(.02, .03, .10); h.grip.hand_L.add(w);
       return t => {
         ck.hands[0].rotation.z = -1 - t * .25; ck.hands[1].rotation.z = -t * 3; w.hands[0].rotation.z = -1 - t * .25; w.hands[1].rotation.z = -t * 3; put(h, GX[1], 0, .1);
         const q = {head: [.02, -.55, 0], eyes: [0, -.35], teleur: .15}, wt = {L: [.18, 1.40, .86], Lf: [-.95, .15, .25], Lpn: [0, -.5, -.8], Lp: [1, -.4, .1], head: [.32, .12, .05], eyes: [.25, .05], teleur: .4}, e = {...DROOP, teleur: 1, eyes: [.15, -.2]};
@@ -73,7 +88,7 @@ export const SHOWS = {
       }; }},
   tafel: {titel: 'Tafel voor één', cast: ['henk'], dur: 9, snd: [[2.9, 'blaas'], [4.9, 'rol'], [6.2, 'pling'], [6.5, 'aww']],
     maak({st, a, add: put3}) {
-      st.key.intensity = 170; st.s.environmentIntensity = .26; const X = GX[1] - .2, tb = P.table(1.7, .98), c = P.candle(), p1 = P.plate(), p2 = P.plate(), b = P.bitterbal(), h = a.henk; tb.position.set(X, 0, 1.0); c.position.set(X + .0, .985, .72); p1.position.set(X - .38, .985, 1.12); p2.position.set(X + .46, .985, 1.12); put3(tb, c, p1, p2, b); const sm = P.puffs(9, '#bdb3a6'); sm.position.set(X, 1.45, .72); put3(sm);
+      const X = GX[1] - .2, tb = P.table(1.7, .98), c = P.candle(), p1 = P.plate(), p2 = P.plate(), b = P.bitterbal(), h = a.henk; tb.position.set(X, 0, 1.0); c.position.set(X + .0, .985, .72); p1.position.set(X - .38, .985, 1.12); p2.position.set(X + .46, .985, 1.12); put3(tb, c, p1, p2, b); const sm = P.puffs(14, '#cfc8c0').dicht(.42).zweeft(); sm.position.set(X, 1.45, .72); put3(sm);
       const chair = P.guest(.30); chair.visible = false; put3(chair);
       return t => {
         put(h, X - .3, 0, .02, .12); c.update(t, 1 - step(t, 2.95, 3.1)); sm.update(t, {on: 3.05, off: 3.5, spread: .12, size: .07, life: 1.5, rise: 1.1});
@@ -157,7 +172,7 @@ export const SHOWS = {
       }; }},
   klap: {titel: 'Henk klapt mee', cast: ['henk', 'ko', 'co'], dur: 7.5, snd: [[.3, 'klapritme']],
     maak({st, a, add: put3}) {
-      const {henk, ko, co} = a, X = GX[4], g = P.guest(.3); put3(g);
+      const {henk, ko, co} = a, X = GX[4], g = P.guest(.3, true); put3(g);
       return t => {
         const b = Math.max(0, t - .3) * 2, u = abs(S(b * PI)), k = clapK(t - .3, 120); for (const [o, s] of [[ko, -1], [co, 1]]) { put(o, X + s * (portrait(st) ? 1.12 : 1.5), 0, -.45, -s * .25); o.pose({...CLAP(k, 1.12), hips: [0, u * .035, 0], hr: [0, 0, S(b * PI / 2) * .05], geluk: .7, head: [0, s * (t > 3 ? -.5 : 0) * step(t, 3, 3.5), S(b * PI / 2) * .1], eyes: [.1, -s * .3 * step(t, 3, 3.5)]}, t); }
         const hk = clapK(t - .3, 97, .2); put(henk, X, 0, .15); henk.pose({...CLAP(hk, 1.2 + S(t * 2) * .06), hips: [S(t * 5) * .06, abs(S(t * 5)) * .05, 0], hr: [0, S(t * 2.5) * .12, S(t * 5) * .06], geluk: 1, mond: .3 + .3 * S(t * 5), head: [-.05, S(t * 1.7) * .25, S(t * 5) * .12]}, t);
@@ -166,7 +181,7 @@ export const SHOWS = {
       }; }},
   koffie: {titel: 'Eerst koffie', cast: ['henk'], dur: 7, snd: [[2.6, 'glas'], [3.6, 'pling'], [4.6, 'plop']],
     maak({st, a, add: put3}) {
-      const {henk} = a, c = P.cup(), k = P.guest(.085), X = GX[1]; put3(c); c.add(k); k.position.set(-.115, .09, .07); k.rotation.set(-.35, .1, .1); const sm = P.puffs(8, '#e8ded0'); sm.material.transparent = true; sm.material.opacity = .28; sm.castShadow = false; c.add(sm); sm.position.y = .2;
+      const {henk} = a, c = P.cup(), k = P.guest(.085), X = GX[1]; put3(c); c.add(k); k.position.set(-.115, .09, .07); k.rotation.set(-.35, .1, .1); const sm = P.puffs(8, '#e8ded0'); sm.dicht(.20).zweeft(); c.add(sm); sm.position.y = .2;
       return t => {
         const go = step(t, .2, 2.3), off = step(t, 2.3, 3.2), z = lerp(-2.2, .4, go); put(henk, X, 0, z); const w = t < 2.3 ? walk(t, 1.35, .15) : {}, by = 1.16 + off * .14, bz = lerp(.86, 1.08, off); const wob = (1 - off) * .02;
         henk.pose({...w, L: [.15, by - .02, bz - .06], R: [-.15, by - .02, bz - .06], Lf: [-.5, .1, .8], Rf: [.5, .1, .8], Lpn: [0, 1, -.2], Rpn: [0, 1, -.2], Lp: [1, -.7, -.3], Rp: [-1, -.7, -.3], sr: [off * .06, 0, 0], head: [lerp(.28, .02, off), 0, off * .10], eyes: [lerp(.3, 0, off), 0], geluk: step(t, 3.0, 3.6), mond: pulse(t, 3.4, 4.2) * .5}, t);
@@ -175,7 +190,7 @@ export const SHOWS = {
       }; }},
   slaap: {titel: 'In slaap gesukkeld', cast: ['henk'], dur: 9, snd: [[.4, 'snurk'], [2.4, 'snurk'], [3.6, 'blaas'], [6.6, 'snurk'], [8.0, 'snurk']],
     maak({st, a, add: put3}) {
-      const {henk} = a, g = P.disc(true, .34), d = P.blanket(1.5, 1.25), X = 0; put3(g, d); g.face.set('slaap'); const z3 = [0, 1, 2].map(() => { const m = new THREE.Sprite(new THREE.SpriteMaterial({map: P.textCanvas((c, w, h) => { c.fillStyle = '#ffe9c0'; c.font = `800 ${h * .8}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Z', w / 2, h / 2); }, 128, 128), transparent: true, depthWrite: false})); put3(m); return m; }); st.key.intensity = 210;
+      const {henk} = a, g = P.disc(true, .34), d = P.blanket(1.5, 1.25), X = 0; put3(g, d); g.face.set('slaap'); const z3 = [0, 1, 2].map(() => { const m = new THREE.Sprite(new THREE.SpriteMaterial({map: P.textCanvas((c, w, h) => { c.fillStyle = '#ffe9c0'; c.font = `800 ${h * .8}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Z', w / 2, h / 2); }, 128, 128), transparent: true, depthWrite: false})); put3(m); return m; });
       return t => {
         const br = S(t * 2.6) * .5 + .5; g.position.set(X + .55, .075, 1.35); g.rotation.set(.18, .25, 0); g.scale.setScalar(1.13 * (1 + br * .02));
         const go = step(t, .3, 2.6), lay = step(t, 3.0, 3.9), bend = pulse(t, 2.6, 4.4, .5), lie = step(t, 4.7, 5.9); const hx = lerp(-2.6, -.55, go), carry = 1 - lay; 
